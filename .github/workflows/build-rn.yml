@@ -1,0 +1,56 @@
+name: Build React Native APK (Auto-Generate)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Tipe Build (release/debug)'
+        required: true
+        default: 'release'
+      node_version:
+        description: 'Versi Node.js'
+        required: true
+        default: '20'
+      rn_version:
+        description: 'Versi React Native (misal: 0.73.6 atau latest)'
+        required: true
+        default: 'latest'
+
+permissions:
+  contents: read
+
+jobs:
+  build-rn:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Node.js ${{ inputs.node_version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Generate React Native Project
+        run: |
+          # Membuat project baru bernama "AppTest" secara otomatis
+          npx @react-native-community/cli@latest init AppTest --version ${{ inputs.rn_version }} --skip-install
+          cd AppTest
+          npm install
+
+      - name: Build Android APK
+        working-directory: AppTest/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assemble${{ inputs.build_type == 'release' && 'Release' || 'Debug' }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rn-apk-auto-${{ inputs.build_type }}
+          path: AppTest/android/app/build/outputs/apk/${{ inputs.build_type }}/*.apk
+          if-no-files-found: error
+          retention-days: 14
