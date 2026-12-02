@@ -46,7 +46,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: app
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Build Android APK
         working-directory: app/android
