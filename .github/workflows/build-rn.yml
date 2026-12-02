@@ -1,4 +1,4 @@
-name: Build React Native APK (Auto-Generate)
+name: Build React Native from Source
 
 on:
   workflow_dispatch:
@@ -11,10 +11,6 @@ on:
         description: 'Versi Node.js'
         required: true
         default: '20'
-      rn_version:
-        description: 'Versi React Native (misal: 0.73.6 atau latest)'
-        required: true
-        default: 'latest'
 
 permissions:
   contents: read
@@ -23,6 +19,18 @@ jobs:
   build-rn:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout tooling repo
+        uses: actions/checkout@v4
+
+      - name: Checkout React Native Source Code
+        uses: actions/checkout@v4
+        with:
+          # MENGGUNAKAN REPO HASIL FORK
+          repository: jinwofuruda-cloud/kbbi-app 
+          token: ${{ secrets.GH_PAT }}
+          ref: main
+          path: app
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -33,16 +41,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ inputs.node_version }}
+          cache: 'npm'
+          cache-dependency-path: 'app/package-lock.json'
 
-      - name: Generate React Native Project
-        run: |
-          # Membuat project baru bernama "AppTest" secara otomatis
-          npx @react-native-community/cli@latest init AppTest --version ${{ inputs.rn_version }} --skip-install
-          cd AppTest
-          npm install
+      - name: Install dependencies
+        working-directory: app
+        run: npm install
 
       - name: Build Android APK
-        working-directory: AppTest/android
+        working-directory: app/android
         run: |
           chmod +x gradlew
           ./gradlew assemble${{ inputs.build_type == 'release' && 'Release' || 'Debug' }}
@@ -50,7 +57,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: rn-apk-auto-${{ inputs.build_type }}
-          path: AppTest/android/app/build/outputs/apk/${{ inputs.build_type }}/*.apk
+          name: rn-apk-kbbi-${{ inputs.build_type }}
+          path: app/android/app/build/outputs/apk/${{ inputs.build_type }}/*.apk
           if-no-files-found: error
           retention-days: 14
